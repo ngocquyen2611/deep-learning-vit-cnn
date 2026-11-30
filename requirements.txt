@@ -1,0 +1,18 @@
+# Shared dependencies (owner: Person 3).
+# Lower bounds only: Colab and Kaggle ship their own CUDA build of PyTorch,
+# and pinning exact versions would force a reinstall there.
+
+# Core
+torch>=2.4
+torchvision>=0.19
+numpy>=1.24
+
+# Config and plots
+PyYAML>=6.0
+matplotlib>=3.7
+
+# Experiment tracking
+wandb>=0.17
+
+# Tests
+pytest>=8.0
