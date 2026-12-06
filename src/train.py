@@ -77,15 +77,17 @@ def configure(args):
     model_file = read_yaml(Path("configs") / f"{args.model}.yaml")
     training = {
         **TRAIN_DEFAULTS,
-        **base.get("train", base),
-        **model_file.get("train", {}),
+        **base.get("training", base.get("train", base)),
+        **model_file.get("training", model_file.get("train", {})),
     }
     training.update(
         {key: getattr(args, key) for key in ("epochs", "batch_size", "aug")
          if getattr(args, key) is not None}
     )
     model_config = model_file.get(
-        "model", {key: value for key, value in model_file.items() if key != "train"}
+        "model",
+        {key: value for key, value in model_file.items()
+         if key not in {"train", "training", "augmentation"}},
     )
     if args.model == "resnet":
         model_config = {"base_width": 48, "num_classes": 10, **model_config}
@@ -163,9 +165,17 @@ def train_epoch(model, loader, optimizer, criterion, scaler, device, config):
     return total_loss / total_examples
 
 
+def build_model(name, config):
+    module = import_module(f".models.{name}", package=__package__)
+    factory = getattr(module, f"build_{name}", None)
+    if name == "vit" and factory is None:
+        options = {key: value for key, value in config.items() if key != "name"}
+        return module.VisionTransformer(**options)
+    return factory(config)
+
+
 def train(args, training, model_config, device, name, checkpoint_path, config, wandb_run):
-    module = import_module(f".models.{args.model}", package=__package__)
-    model = getattr(module, f"build_{args.model}")(model_config).to(device)
+    model = build_model(args.model, model_config).to(device)
     num_params = sum(parameter.numel() for parameter in model.parameters())
     train_loader, val_loader, test_loader = get_dataloaders(
         frac=args.frac, seed=args.seed, aug=training["aug"],

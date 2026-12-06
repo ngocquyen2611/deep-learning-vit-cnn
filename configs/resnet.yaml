@@ -1,0 +1,4 @@
+model:
+  base_width: 34
+  num_classes: 10
+  
