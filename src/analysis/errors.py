@@ -12,13 +12,25 @@ save_error_samples     – save a grid of misclassified images.
 generate_error_report  – JSON report of per-class accuracy & top errors.
 """
 
+import argparse
 import json
 from collections import Counter
 from pathlib import Path
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 import torch
+
+from src.data import MEAN, STD, get_dataloaders
+from src.models.resnet import build_resnet
+from src.models.vit import build_vit
+
+
+def unnormalize_images(images, mean=MEAN, std=STD):
+    """Undo CIFAR-10 channel normalization for plotting in [0, 1]."""
+    mean_t = torch.tensor(mean, device=images.device).view(1, -1, 1, 1)
+    std_t = torch.tensor(std, device=images.device).view(1, -1, 1, 1)
+    return (images * std_t + mean_t).clamp(0.0, 1.0)
 
 
 CIFAR10_CLASSES = [
@@ -259,3 +271,51 @@ def generate_error_report(all_labels, all_preds, class_names=None, save_path=Non
         print(f"[errors] report → {save_path}")
 
     return report
+
+
+def load_model_from_checkpoint(checkpoint_path, device="cpu"):
+    """Load ViT or ResNet from a train.py checkpoint."""
+    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    cfg = ckpt.get("config", {})
+    model_name = cfg.get("model_name")
+    if model_name is None:
+        model_name = "vit" if "vit" in Path(checkpoint_path).stem else "resnet"
+    model_cfg = cfg.get("model", cfg)
+    builder = build_vit if model_name == "vit" else build_resnet
+    model = builder(model_cfg)
+    model.load_state_dict(ckpt["model_state_dict"])
+    model.to(device).eval()
+    return model
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run error analysis on a trained checkpoint.")
+    parser.add_argument("--checkpoint", required=True, help="Path to checkpoints/{run}.pt")
+    parser.add_argument("--num-samples", type=int, default=16)
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    args = parser.parse_args()
+
+    ckpt_path = Path(args.checkpoint)
+    run_id = ckpt_path.stem
+
+    model = load_model_from_checkpoint(ckpt_path, device=args.device)
+    _, _, test_loader = get_dataloaders(frac=100, seed=0, aug="basic", batch_size=128)
+
+    preds, labels, _ = compute_predictions(model, test_loader, device=args.device)
+    plot_confusion_matrix(labels, preds, save_path=f"results/figures/cm_{run_id}.png")
+
+    all_images = torch.cat([imgs for imgs, _ in test_loader], dim=0)
+    vis_images = unnormalize_images(all_images)
+    save_error_samples(
+        vis_images,
+        labels,
+        preds,
+        num_samples=args.num_samples,
+        save_path=f"results/figures/errors_{run_id}.png",
+    )
+    generate_error_report(labels, preds, save_path=f"results/errors_{run_id}.json")
+
+
+if __name__ == "__main__":
+    main()
+

@@ -218,7 +218,7 @@ class VisionTransformer(nn.Module):
 
     @classmethod
     def from_config(cls, config: dict) -> "VisionTransformer":
-        """Build a VisionTransformer from a nested config dict (YAML)."""
+        """Build a VisionTransformer from a nested or flat config dict."""
         m = config.get("model", config)
         return cls(
             image_size=m.get("image_size", 32),
@@ -226,9 +226,15 @@ class VisionTransformer(nn.Module):
             in_channels=m.get("in_channels", 3),
             num_classes=m.get("num_classes", 10),
             dim=m.get("dim", 256),
-            depth=m.get("depth", 6),
+            depth=m.get("depth", 8),
             heads=m.get("heads", 8),
-            mlp_dim=m.get("mlp_dim", 512),
+            mlp_dim=m.get("mlp_dim", 1024),
             dropout=m.get("dropout", 0.1),
             emb_dropout=m.get("emb_dropout", 0.1),
         )
+
+
+def build_vit(cfg: dict) -> VisionTransformer:
+    """Factory function expected by src/train.py."""
+    return VisionTransformer.from_config(cfg)
+

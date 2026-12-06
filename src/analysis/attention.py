@@ -10,11 +10,23 @@ attention_rollout   – multiply attention across layers (Abnar & Zuidema 2020).
 visualize_attention – overlay rollout heatmaps on input images and save.
 """
 
+import argparse
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
 import torch
 import torch.nn.functional as F
-import numpy as np
-import matplotlib.pyplot as plt
-from pathlib import Path
+
+from src.data import MEAN, STD, get_dataloaders
+from src.models.vit import build_vit
+
+
+def unnormalize_images(images, mean=MEAN, std=STD):
+    """Undo CIFAR-10 channel normalization for plotting in [0, 1]."""
+    mean_t = torch.tensor(mean, device=images.device).view(1, -1, 1, 1)
+    std_t = torch.tensor(std, device=images.device).view(1, -1, 1, 1)
+    return (images * std_t + mean_t).clamp(0.0, 1.0)
 
 
 # ------------------------------------------------------------------ #
@@ -174,3 +186,52 @@ def visualize_attention(
 
     plt.close(fig)
     return fig
+
+
+def load_vit_from_checkpoint(checkpoint_path, device="cpu"):
+    """Load a trained VisionTransformer and its config from a train.py checkpoint."""
+    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    cfg = ckpt.get("config", {})
+    model_cfg = cfg.get("model", cfg)
+    model = build_vit(model_cfg)
+    model.load_state_dict(ckpt["model_state_dict"])
+    model.to(device).eval()
+    return model, model_cfg
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Generate ViT attention rollout figure.")
+    parser.add_argument("--checkpoint", required=True, help="Path to checkpoints/{run}.pt")
+    parser.add_argument("--num-samples", type=int, default=4)
+    parser.add_argument("--head-fusion", choices=("mean", "max", "min"), default="mean")
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--output", default=None, help="Override output PNG path")
+    args = parser.parse_args()
+
+    ckpt_path = Path(args.checkpoint)
+    run_id = ckpt_path.stem
+    save_path = args.output or f"results/figures/attn_{run_id}.png"
+
+    model, model_cfg = load_vit_from_checkpoint(ckpt_path, device=args.device)
+    _, _, test_loader = get_dataloaders(frac=100, seed=0, aug="basic", batch_size=args.num_samples)
+    images, labels = next(iter(test_loader))
+    images = images[: args.num_samples]
+    labels = labels[: args.num_samples]
+
+    attn_weights = extract_attention(model, images, device=args.device)
+    # Visualize unnormalized images while using model's patch_size
+    vis_images = unnormalize_images(images)
+    patch_size = model_cfg.get("patch_size", 4)
+    visualize_attention(
+        vis_images,
+        attn_weights,
+        patch_size=patch_size,
+        num_samples=args.num_samples,
+        save_path=save_path,
+        labels=labels,
+    )
+
+
+if __name__ == "__main__":
+    main()
+
