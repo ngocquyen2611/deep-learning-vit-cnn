@@ -1,6 +1,8 @@
 # =============================================================
-# Vision Transformer config — Owner: Người 1
-# Inherits shared defaults from base.yaml
+# Vision Transformer configuration for CIFAR-10 (32x32)
+# Inherits shared defaults from base.yaml (if present)
+# Parameter count with this config: 6,350,602 (~6.35M)
+# Matches ResNet-18 (width=48: 6,288,442) within +0.99%
 # =============================================================
 
 model:
@@ -10,25 +12,20 @@ model:
   in_channels: 3
   num_classes: 10
   dim: 256
-  depth: 6
+  depth: 8
   heads: 8
-  mlp_dim: 512
+  mlp_dim: 1024           # MLP ratio 4 (256 * 4)
   dropout: 0.1
   emb_dropout: 0.1
 
-training:
-  epochs: 200
+train:
+  epochs: 50
   batch_size: 128
   lr: 3.0e-4
-  weight_decay: 5.0e-4
-  optimizer: adamw
-  scheduler: cosine
-  warmup_epochs: 10
+  weight_decay: 0.05
+  warmup_epochs: 5
+  min_lr_ratio: 0.05
   label_smoothing: 0.1
-
-augmentation:
-  random_crop: true
-  random_horizontal_flip: true
-  auto_augment: null      # "rand-m9-mstd0.5" for ablation
-  cutmix_alpha: 0.0
-  mixup_alpha: 0.0
+  mixup_alpha: 0.2
+  cutmix_alpha: 1.0
+  aug: strong

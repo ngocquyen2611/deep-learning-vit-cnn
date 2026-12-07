@@ -1,12 +1,11 @@
 """Model registry — import by name to keep train.py model-agnostic."""
 
-from src.models.vit import VisionTransformer
-
-# Người 2 will add:  from src.models.resnet import ResNetCIFAR
+from src.models.resnet import build_resnet
+from src.models.vit import VisionTransformer, build_vit
 
 MODEL_REGISTRY = {
-    "vit": VisionTransformer,
-    # "resnet": ResNetCIFAR,          # uncomment when Người 2 adds it
+    "vit": build_vit,
+    "resnet": build_resnet,
 }
 
 
@@ -25,4 +24,4 @@ def get_model(config):
         raise ValueError(
             f"Unknown model '{name}'. Available: {list(MODEL_REGISTRY)}"
         )
-    return MODEL_REGISTRY[name].from_config(config)
+    return MODEL_REGISTRY[name](config.get("model", config))
