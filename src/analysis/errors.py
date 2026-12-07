@@ -1,8 +1,6 @@
 """
 Error-analysis utilities: confusion matrix, top-error pairs, sample grid.
 
-Owner: Người 1
-
 Public API
 ----------
 compute_predictions    – run model on a DataLoader, return preds + probs.

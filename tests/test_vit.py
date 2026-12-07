@@ -1,8 +1,7 @@
 """
-Unit tests for Vision Transformer.
+Unit tests for Vision Transformer and analysis utilities.
 
-Owner: Người 1
-Run:   pytest tests/test_vit.py -v
+Run: pytest tests/test_vit.py -v
 """
 
 import pytest

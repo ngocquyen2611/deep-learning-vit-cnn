@@ -1,5 +1,5 @@
 # =============================================================
-# Vision Transformer config — Owner: Người 1
+# Vision Transformer configuration for CIFAR-10 (32x32)
 # Inherits shared defaults from base.yaml (if present)
 # Parameter count with this config: 6,350,602 (~6.35M)
 # Matches ResNet-18 (width=48: 6,288,442) within +0.99%

@@ -1,7 +1,6 @@
 """
 Vision Transformer (ViT) for CIFAR-10 classification.
 
-Owner: Người 1
 Reference: Dosovitskiy et al., "An Image is Worth 16x16 Words", ICLR 2021.
 
 The model is built from scratch (no timm dependency at runtime) so every

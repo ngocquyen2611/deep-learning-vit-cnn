@@ -1,8 +1,6 @@
 """
 Attention map extraction and visualisation for Vision Transformer.
 
-Owner: Người 1
-
 Public API
 ----------
 extract_attention   – run a ViT in eval mode and return per-layer attention.
