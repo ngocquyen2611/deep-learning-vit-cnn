@@ -1,4 +1,4 @@
-"""Visualize ResNet predictions with Grad-CAM on CIFAR-10 test images."""
+
 
 import argparse
 from pathlib import Path
@@ -18,10 +18,7 @@ from ..models.resnet import build_resnet
 def compute_gradcam(model, image, target_class=None):
     """Return a heatmap in [0, 1], the predicted class, and the explained class."""
     model.eval()
-    last_conv = next(
-        layer for layer in reversed(list(model.modules()))
-        if isinstance(layer, nn.Conv2d)
-    )
+    last_conv = model.get_submodule("10")
     captured = []
     hook = last_conv.register_forward_hook(
         lambda _layer, _inputs, activation: captured.append(activation)
