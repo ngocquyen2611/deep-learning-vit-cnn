@@ -1,0 +1,10 @@
+train:
+  epochs: 200
+  batch_size: 128
+  lr: 0.0003
+  weight_decay: 0.0005
+  warmup_epochs: 10
+  label_smoothing: 0.1
+  aug: strong
+  mixup_alpha: 0.2
+  cutmix_alpha: 1.0
