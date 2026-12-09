@@ -1,4 +1,4 @@
-"""Train ViT or ResNet on the shared CIFAR-10 splits."""
+"""Train ViT or ResNet on the shared splits (CIFAR-10 by default)."""
 
 import argparse
 from contextlib import nullcontext
@@ -13,7 +13,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from .data import FRACS, get_dataloaders
+from .data import DATASETS, FRACS, dataset_info, get_dataloaders
 from .eval import evaluate, run_name, save_results
 
 
@@ -58,6 +58,10 @@ def parse_args():
     parser.add_argument("--model", required=True, choices=("resnet", "vit"))
     parser.add_argument("--frac", required=True, type=int, choices=FRACS)
     parser.add_argument("--seed", required=True, type=int)
+    parser.add_argument("--dataset", choices=tuple(DATASETS), default="cifar10",
+                        help="Runs other than cifar10 are saved in results/<dataset>/")
+    parser.add_argument("--patch-size", type=positive_int,
+                        help="ViT patch size; must divide the image size")
     parser.add_argument("--aug", choices=("basic", "strong"))
     parser.add_argument("--epochs", type=positive_int)
     parser.add_argument("--batch-size", type=positive_int)
@@ -90,7 +94,19 @@ def configure(args):
          if key not in {"train", "training", "augmentation"}},
     )
     if args.model == "resnet":
-        model_config = {"base_width": 48, "num_classes": 10, **model_config}
+        model_config = {"base_width": 48, **model_config}
+    # Classes and image size always follow the dataset, whatever the YAML says.
+    info = dataset_info(args.dataset)
+    model_config = {**model_config, "num_classes": info["num_classes"]}
+    if args.model == "vit":
+        model_config["image_size"] = info["image_size"]
+        if args.patch_size is not None:
+            model_config["patch_size"] = args.patch_size
+        if info["image_size"] % model_config.get("patch_size", 4):
+            raise ValueError("patch_size must divide the image size "
+                             f"{info['image_size']}.")
+    elif args.patch_size is not None:
+        raise ValueError("--patch-size only applies to --model vit.")
     if training["epochs"] < 1 or training["batch_size"] < 1:
         raise ValueError("epochs and batch_size must be positive.")
     if training["warmup_epochs"] < 0 or not 0 < training["min_lr_ratio"] <= 1:
@@ -174,12 +190,22 @@ def build_model(name, config):
     return factory(config)
 
 
+def output_dirs(dataset):
+    """CIFAR-10 keeps results/ and checkpoints/; other datasets get a subfolder,
+    so the CIFAR-10 tables (which read results/*.json) never mix them in."""
+    sub = "" if dataset == "cifar10" else dataset
+    return Path("results") / sub, Path("checkpoints") / sub
+
+
 def train(args, training, model_config, device, name, checkpoint_path, config, wandb_run):
+    num_classes = model_config["num_classes"]
+    results_dir, _ = output_dirs(args.dataset)
     model = build_model(args.model, model_config).to(device)
     num_params = sum(parameter.numel() for parameter in model.parameters())
     train_loader, val_loader, test_loader = get_dataloaders(
         frac=args.frac, seed=args.seed, aug=training["aug"],
         batch_size=training["batch_size"], num_workers=training["num_workers"],
+        dataset=args.dataset,
     )
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=training["lr"], weight_decay=training["weight_decay"]
@@ -192,14 +218,14 @@ def train(args, training, model_config, device, name, checkpoint_path, config, w
     criterion = nn.CrossEntropyLoss(label_smoothing=training["label_smoothing"])
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
 
-    print(f"{name} | {device} | {num_params:,} parameters | {epochs} epochs", flush=True)
+    print(f"{name} | {args.dataset} | {device} | {num_params:,} parameters | {epochs} epochs", flush=True)
     start = time.perf_counter()
     best_val = -1.0
     temporary_path = checkpoint_path.with_suffix(".pt.tmp")
     for epoch in range(1, epochs + 1):
         lr = optimizer.param_groups[0]["lr"]
         loss = train_epoch(model, train_loader, optimizer, criterion, scaler, device, training)
-        val_acc = evaluate(model, val_loader, device)["accuracy"]
+        val_acc = evaluate(model, val_loader, device, num_classes)["accuracy"]
         if val_acc > best_val:
             best_val = val_acc
             torch.save({
@@ -219,11 +245,12 @@ def train(args, training, model_config, device, name, checkpoint_path, config, w
     train_time = time.perf_counter() - start
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
     model.load_state_dict(checkpoint["model_state_dict"])
-    test_metrics = evaluate(model, test_loader, device)
+    test_metrics = evaluate(model, test_loader, device, num_classes)
     path = save_results(
         model=args.model, frac=args.frac, seed=args.seed, tag=args.tag,
         val_acc=best_val, test_metrics=test_metrics, num_params=num_params,
         epochs=epochs, train_time_sec=train_time, config=config,
+        results_dir=results_dir,
     )
     if wandb_run is not None:
         wandb_run.summary.update({"best_val_acc": best_val, "test_acc": test_metrics["accuracy"]})
@@ -246,14 +273,16 @@ def main():
         "train": training,
         "model": model_config,
         "model_name": args.model,
+        "dataset": args.dataset,
         "frac": args.frac,
         "seed": args.seed,
         "device": str(device),
         "amp": use_cuda,
     }
     name = run_name(args.model, args.frac, args.seed, tag)
-    checkpoint_path = Path("checkpoints") / f"{name}.pt"
-    result_path = Path("results") / f"{name}.json"
+    results_dir, checkpoint_dir = output_dirs(args.dataset)
+    checkpoint_path = checkpoint_dir / f"{name}.pt"
+    result_path = results_dir / f"{name}.json"
     if checkpoint_path.exists() or result_path.exists():
         raise SystemExit(f"Output already exists for {name}. Use a different --tag.")
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
@@ -271,7 +300,8 @@ def main():
         if args.wandb_project:
             import wandb
 
-            run_context = wandb.init(project=args.wandb_project, name=name, config=config)
+            wandb_name = name if args.dataset == "cifar10" else f"{args.dataset}_{name}"
+            run_context = wandb.init(project=args.wandb_project, name=wandb_name, config=config)
         with run_context as wandb_run:
             train(args, training, model_config, device, name, checkpoint_path, config, wandb_run)
     finally:
