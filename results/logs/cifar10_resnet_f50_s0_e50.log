@@ -1,0 +1,34 @@
+======================================================================
+Run: cifar10_resnet_f50_s0_e50
+Dataset: cifar10
+Device: cuda
+Parameters: 6,288,442
+Train: 22,500 | Val: 5,000 | Test: 10,000
+Epochs: 50 | Batch size: 128 | LR: 0.0003 | WD: 0.05
+Early Stopping: False
+======================================================================
+Epoch 001/050 | train_loss 2.1047 | train_acc 24.63% | val_loss 1.6807 | val_acc 38.70% | lr 0.00006000 | time 21.26s | BEST
+Epoch 002/050 | train_loss 1.9599 | train_acc 32.89% | val_loss 1.4464 | val_acc 49.08% | lr 0.00012000 | time 21.49s | BEST
+Epoch 003/050 | train_loss 1.9015 | train_acc 36.86% | val_loss 1.2952 | val_acc 53.82% | lr 0.00018000 | time 21.45s | BEST
+Epoch 004/050 | train_loss 1.8494 | train_acc 39.98% | val_loss 1.2367 | val_acc 58.20% | lr 0.00024000 | time 21.24s | BEST
+Epoch 005/050 | train_loss 1.7430 | train_acc 45.52% | val_loss 1.1747 | val_acc 58.56% | lr 0.00030000 | time 21.53s | BEST
+Epoch 006/050 | train_loss 1.6783 | train_acc 49.08% | val_loss 0.9742 | val_acc 68.18% | lr 0.00030000 | time 21.35s | BEST
+Epoch 007/050 | train_loss 1.6350 | train_acc 51.43% | val_loss 0.8993 | val_acc 70.48% | lr 0.00029964 | time 21.27s | BEST
+Epoch 008/050 | train_loss 1.5882 | train_acc 53.91% | val_loss 0.9614 | val_acc 70.64% | lr 0.00029855 | time 23.63s | BEST
+Epoch 009/050 | train_loss 1.5657 | train_acc 54.62% | val_loss 0.8428 | val_acc 73.78% | lr 0.00029674 | time 23.98s | BEST
+Epoch 010/050 | train_loss 1.5621 | train_acc 55.32% | val_loss 0.8061 | val_acc 74.86% | lr 0.00029423 | time 24.09s | BEST
+Epoch 011/050 | train_loss 1.4976 | train_acc 58.27% | val_loss 0.7674 | val_acc 77.20% | lr 0.00029102 | time 23.80s | BEST
+Epoch 012/050 | train_loss 1.5215 | train_acc 57.63% | val_loss 0.7554 | val_acc 78.74% | lr 0.00028712 | time 23.82s | BEST
+Epoch 013/050 | train_loss 1.4833 | train_acc 59.06% | val_loss 0.7893 | val_acc 78.02% | lr 0.00028257 | time 23.74s
+Epoch 014/050 | train_loss 1.4553 | train_acc 60.55% | val_loss 0.8440 | val_acc 78.06% | lr 0.00027738 | time 23.86s
+Epoch 015/050 | train_loss 1.4216 | train_acc 62.00% | val_loss 0.7242 | val_acc 78.54% | lr 0.00027158 | time 23.65s
+Epoch 016/050 | train_loss 1.4719 | train_acc 60.09% | val_loss 0.6903 | val_acc 81.52% | lr 0.00026519 | time 23.56s | BEST
+Epoch 017/050 | train_loss 1.4019 | train_acc 62.73% | val_loss 0.6528 | val_acc 80.46% | lr 0.00025826 | time 23.54s
+Epoch 018/050 | train_loss 1.3680 | train_acc 63.88% | val_loss 0.6577 | val_acc 80.52% | lr 0.00025082 | time 23.52s
+Epoch 019/050 | train_loss 1.3745 | train_acc 64.11% | val_loss 0.5925 | val_acc 82.40% | lr 0.00024290 | time 23.46s | BEST
+Epoch 020/050 | train_loss 1.4073 | train_acc 62.86% | val_loss 0.7046 | val_acc 81.30% | lr 0.00023454 | time 23.41s
+Epoch 021/050 | train_loss 1.3910 | train_acc 63.59% | val_loss 0.6669 | val_acc 80.42% | lr 0.00022579 | time 22.65s
+Epoch 022/050 | train_loss 1.3696 | train_acc 64.15% | val_loss 0.6890 | val_acc 79.62% | lr 0.00021670 | time 22.87s
+Epoch 023/050 | train_loss 1.3218 | train_acc 66.41% | val_loss 0.7043 | val_acc 80.16% | lr 0.00020730 | time 22.89s
+Epoch 024/050 | train_loss 1.3282 | train_acc 66.64% | val_loss 0.6030 | val_acc 84.50% | lr 0.00019765 | time 23.00s | BEST
+Epoch 025/050 | train_loss 1.3463 | train_acc 65.30% | val_loss 0.5769 | val_acc 84.78% | lr 0.00018779 | time 23.21s | BEST
