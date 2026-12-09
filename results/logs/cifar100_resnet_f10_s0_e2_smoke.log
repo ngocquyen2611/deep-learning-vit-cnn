@@ -1,0 +1,22 @@
+======================================================================
+Run: cifar100_resnet_f10_s0_e2_smoke
+Dataset: cifar100
+Device: cuda
+Parameters: 6,323,092
+Train: 4,500 | Val: 5,000 | Test: 10,000
+Epochs: 2 | Batch size: 128 | LR: 0.0003 | WD: 0.05
+Early Stopping: False
+======================================================================
+Epoch 001/002 | train_loss 4.5845 | train_acc 2.29% | val_loss 4.2804 | val_acc 5.00% | lr 0.00030000 | time 7.35s | BEST
+Epoch 002/002 | train_loss 4.4038 | train_acc 4.07% | val_loss 4.2592 | val_acc 6.14% | lr 0.00030000 | time 5.51s | BEST
+======================================================================
+Best epoch: 2
+Best validation accuracy: 6.14%
+Test accuracy: 6.08%
+Test loss: 4.2280
+Training time: 13.20s
+Best checkpoint: checkpoints\cifar100_resnet_f10_s0_e2_smoke.pt
+Last checkpoint: checkpoints\cifar100_resnet_f10_s0_e2_smoke_last.pt
+History: results\history\cifar100_resnet_f10_s0_e2_smoke.csv
+Results: results\cifar100_resnet_f10_s0_e2_smoke.json
+======================================================================
