@@ -295,6 +295,175 @@ def plot_confusions(core, path):
     plt.close(fig)
 
 
+def save(fig, path):
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+def seed_accs(core, model, frac):
+    return [r["test_acc"] for r in core[(model, frac)]]
+
+
+def plot_accuracy_bars(core, path):
+    """Cột accuracy theo mức dữ liệu, chấm là từng seed."""
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    width = 0.36
+    for k, model in enumerate(("resnet", "vit")):
+        for i, frac in enumerate(FRACS):
+            vals = seed_accs(core, model, frac)
+            x = i + (k - 0.5) * width
+            ax.bar(x, np.mean(vals), width, color=COLORS[model], alpha=0.85,
+                   label=NAMES[model] if i == 0 else None)
+            ax.scatter([x + d for d in np.linspace(-0.06, 0.06, len(vals))] if len(vals) > 1 else [x],
+                       vals, color="black", s=10, zorder=3,
+                       label="từng seed" if (k, i) == (0, 0) else None)
+            ax.text(x, np.mean(vals) + 3.0, f"{np.mean(vals):.1f}", ha="center", fontsize=8)
+    ax.set_xticks(range(3), [f"{f}% dữ liệu\n({450 * f:,} ảnh)".replace(",", ".") for f in FRACS])
+    ax.set(ylabel="Accuracy test (%)", ylim=(0, 105), title="Accuracy theo lượng dữ liệu")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3)
+    save(fig, path)
+
+
+def plot_error_ratio(core, path):
+    """Tỉ lệ lỗi và số lần ViT sai nhiều hơn ResNet."""
+    mean = {(m, f): np.mean(seed_accs(core, m, f)) for m in NAMES for f in FRACS}
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
+    width = 0.36
+    for k, model in enumerate(("resnet", "vit")):
+        errs = [100 - mean[(model, f)] for f in FRACS]
+        bars = axes[0].bar(np.arange(3) + (k - 0.5) * width, errs, width, color=COLORS[model], label=NAMES[model])
+        axes[0].bar_label(bars, fmt="%.1f", fontsize=8)
+    axes[0].set_xticks(range(3), [f"{f}%" for f in FRACS])
+    axes[0].set(title="Tỉ lệ lỗi trên tập test (%)", xlabel="Dữ liệu train")
+    axes[0].legend()
+    ratio = [(100 - mean[("vit", f)]) / (100 - mean[("resnet", f)]) for f in FRACS]
+    axes[1].plot(range(3), ratio, marker="o", color="tab:red")
+    for i, r in enumerate(ratio):
+        axes[1].annotate(f"{r:.2f}", (i, r), textcoords="offset points", xytext=(0, 8), ha="center")
+    axes[1].axhline(1, color="gray", ls="--", lw=1)
+    axes[1].set_xticks(range(3), [f"{f}%" for f in FRACS])
+    axes[1].set(title="Lỗi của ViT chia lỗi của ResNet", xlabel="Dữ liệu train", ylim=(0.8, max(ratio) + 0.4))
+    for ax in axes:
+        ax.grid(axis="y", alpha=0.3)
+    save(fig, path)
+
+
+def plot_class_curves(core, path):
+    """Accuracy từng lớp theo mức dữ liệu, và trung bình theo nhóm."""
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2), sharey=True)
+    palette = plt.get_cmap("tab10")
+    acc = {(m, f): class_acc(core, m, f) for m in NAMES for f in FRACS}
+    for ax, model in zip(axes[:2], ("resnet", "vit")):
+        for i, name in enumerate(CLASSES):
+            style = "-" if i in VEHICLES else "--"
+            ax.plot(range(3), [acc[(model, f)][i] for f in FRACS], style, marker="o", ms=3,
+                    color=palette(i), label=name)
+        ax.set_title(f"{NAMES[model]}: từng lớp")
+    for model in ("resnet", "vit"):
+        for label, idx, style in (("phương tiện", VEHICLES, "-"), ("động vật", ANIMALS, "--")):
+            axes[2].plot(range(3), [acc[(model, f)][idx].mean() for f in FRACS], style, marker="o",
+                         color=COLORS[model], label=f"{NAMES[model]}, {label}")
+    axes[2].set_title("Trung bình theo nhóm")
+    for ax in axes:
+        ax.set_xticks(range(3), [f"{f}%" for f in FRACS])
+        ax.set_xlabel("Dữ liệu train")
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("Accuracy test (%)")
+    axes[0].legend(fontsize=7, ncol=2)
+    axes[2].legend(fontsize=8)
+    save(fig, path)
+
+
+def plot_class_heatmap(core, path):
+    """Accuracy theo lớp cho mọi mô hình và mức dữ liệu."""
+    cols = [(m, f) for f in FRACS for m in ("resnet", "vit")]
+    data = np.array([class_acc(core, m, f) for m, f in cols]).T
+    fig, ax = plt.subplots(figsize=(7.5, 5))
+    image = ax.imshow(data, cmap="RdYlGn", vmin=40, vmax=100, aspect="auto")
+    ax.set_xticks(range(len(cols)), [f"{NAMES[m]}\n{f}%" for m, f in cols], fontsize=8)
+    ax.set_yticks(range(10), CLASSES)
+    for i in range(10):
+        for j in range(len(cols)):
+            ax.text(j, i, f"{data[i, j]:.0f}", ha="center", va="center", fontsize=8)
+    fig.colorbar(image, ax=ax, label="Accuracy (%)")
+    ax.set_title("Accuracy theo lớp")
+    save(fig, path)
+
+
+def plot_confusion_diff(core, path):
+    """Chỗ ViT nhầm nhiều hơn (đỏ) hoặc ít hơn (xanh) ResNet, tính theo điểm %."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.4))
+    for ax, frac in zip(axes, (10, 100)):
+        norm = {}
+        for model in NAMES:
+            cm = confusion(core, model, frac).astype(float)
+            norm[model] = 100 * cm / cm.sum(axis=1, keepdims=True)
+        diff = norm["vit"] - norm["resnet"]
+        np.fill_diagonal(diff, 0)
+        limit = max(5, np.abs(diff).max())
+        image = ax.imshow(diff, cmap="RdBu_r", vmin=-limit, vmax=limit)
+        ax.set_xticks(range(10), CLASSES, rotation=60, fontsize=7)
+        ax.set_yticks(range(10), CLASSES, fontsize=7)
+        ax.set_title(f"ViT $-$ ResNet, {frac}% dữ liệu")
+        for i in range(10):
+            for j in range(10):
+                if abs(diff[i, j]) >= 1.5:
+                    ax.text(j, i, f"{diff[i, j]:+.0f}", ha="center", va="center", fontsize=6.5)
+        ax.set_xlabel("Nhãn dự đoán")
+        if frac == 10:
+            ax.set_ylabel("Nhãn thật")
+        fig.colorbar(image, ax=ax, fraction=0.046, label="điểm % nhầm thêm")
+    save(fig, path)
+
+
+def plot_top_confusions(core, path, k=6):
+    """Các cặp nhầm nhiều nhất, số ảnh trung bình mỗi lượt."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
+    for ax, frac in zip(axes, (10, 100)):
+        mats = {m: confusion(core, m, frac).astype(float) / len(core[(m, frac)]) for m in NAMES}
+        for m in mats:
+            np.fill_diagonal(mats[m], 0)
+        score = mats["vit"] + mats["resnet"]
+        order = np.argsort(-score, axis=None)[:k]
+        pairs = list(zip(*np.unravel_index(order, score.shape)))[::-1]
+        y = np.arange(len(pairs))
+        for shift, model in ((-0.2, "resnet"), (0.2, "vit")):
+            ax.barh(y + shift, [mats[model][t, p] for t, p in pairs], 0.4, color=COLORS[model], label=NAMES[model])
+        ax.set_yticks(y, [f"{CLASSES[t]} → {CLASSES[p]}" for t, p in pairs])
+        ax.set(title=f"Cặp nhầm nhiều nhất, {frac}% dữ liệu", xlabel="Số ảnh (trên 10.000 ảnh test)")
+        ax.grid(axis="x", alpha=0.3)
+        ax.legend()
+    save(fig, path)
+
+
+ABLATION_LABELS = {"augbasic": "augmentation cơ bản (bỏ RandAugment, mixup, CutMix)",
+                   "w34wd0005": "nhỏ hơn (rộng 34, 3,16M), weight decay 0,0005"}
+
+
+def plot_ablation(core, tagged, path):
+    base = {(r["model"], r["frac"], r["seed"]): r for rs in core.values() for r in rs}
+    items = []
+    for r in sorted(tagged, key=lambda r: (r["tag"], r["model"], r["frac"], r["seed"])):
+        b = base.get((r["model"], r["frac"], r["seed"]))
+        if b is not None:
+            label = f"{NAMES[r['model']]} {r['frac']}% (seed {r['seed']}): {ABLATION_LABELS.get(r['tag'], r['tag'])}"
+            items.append((label, r["test_acc"] - b["test_acc"], r["model"]))
+    if not items:
+        return
+    fig, ax = plt.subplots(figsize=(10, 0.55 * len(items) + 1.4))
+    y = np.arange(len(items))[::-1]
+    bars = ax.barh(y, [d for _, d, _ in items], color=[COLORS[m] for _, _, m in items])
+    ax.bar_label(bars, fmt="%+.2f", fontsize=8)
+    ax.set_yticks(y, [label for label, _, _ in items], fontsize=7.5)
+    ax.axvline(0, color="black", lw=0.8)
+    ax.set(xlabel="Thay đổi accuracy test so với lượt chính (điểm %)", title="Ablation")
+    ax.grid(axis="x", alpha=0.3)
+    ax.margins(x=0.15)
+    save(fig, path)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--results-dir", default="results")
@@ -367,6 +536,13 @@ def main():
     plot_scaling(core, figs / "scaling.png")
     plot_per_class_gap(class_acc_map, figs / "per_class_gap.png")
     plot_confusions(core, figs / "confusion_matrices.png")
+    plot_accuracy_bars(core, figs / "accuracy_bars.png")
+    plot_error_ratio(core, figs / "error_ratio.png")
+    plot_class_curves(core, figs / "class_curves.png")
+    plot_class_heatmap(core, figs / "class_heatmap.png")
+    plot_confusion_diff(core, figs / "confusion_diff.png")
+    plot_top_confusions(core, figs / "top_confusions.png")
+    plot_ablation(core, tagged, figs / "ablation.png")
 
 
 if __name__ == "__main__":

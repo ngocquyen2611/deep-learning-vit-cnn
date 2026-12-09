@@ -70,3 +70,21 @@ def test_checks_flag_missing_result(core):
     del core[("vit", 100)]
     core[("vit", 100)] = []
     assert "[LỖI] có kết quả ViT 100%" in ar.checks(core, [])
+
+
+def test_all_figures_are_written(core, tmp_path):
+    tagged = [dict(fake_run("vit", 10, 0, [70] * 10, 1020), tag="augbasic", run="vit_f10_s0_augbasic")]
+    base = core[("vit", 10)][0]
+    assert base["seed"] == 0
+    ar.plot_scaling(core, tmp_path / "a.png")
+    ar.plot_per_class_gap(
+        {(m, f): ar.class_acc(core, m, f) for m in ar.NAMES for f in (10, 100)}, tmp_path / "b.png")
+    ar.plot_confusions(core, tmp_path / "c.png")
+    ar.plot_accuracy_bars(core, tmp_path / "d.png")
+    ar.plot_error_ratio(core, tmp_path / "e.png")
+    ar.plot_class_curves(core, tmp_path / "f.png")
+    ar.plot_class_heatmap(core, tmp_path / "g.png")
+    ar.plot_confusion_diff(core, tmp_path / "h.png")
+    ar.plot_top_confusions(core, tmp_path / "i.png")
+    ar.plot_ablation(core, tagged, tmp_path / "j.png")
+    assert len(list(tmp_path.glob("*.png"))) == 10
