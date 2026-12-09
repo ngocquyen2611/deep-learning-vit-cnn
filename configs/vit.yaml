@@ -1,8 +1,8 @@
 # =============================================================
 # Vision Transformer configuration for CIFAR-10 (32x32)
 # Inherits shared defaults from base.yaml (if present)
-# Parameter count with this config: 6,350,602 (~6.35M)
-# Matches ResNet-18 (width=48: 6,288,442) within +0.99%
+# Parameter count with this config: 3,195,146 (~3.20M)
+# Matches ResNet-18 (base_width=34: 3,157,692) within +1.19%
 # =============================================================
 
 model:
@@ -12,9 +12,9 @@ model:
   in_channels: 3
   num_classes: 10
   dim: 256
-  depth: 8
+  depth: 6
   heads: 8
-  mlp_dim: 1024           # MLP ratio 4 (256 * 4)
+  mlp_dim: 512            # MLP ratio 2 (256 * 2)
   dropout: 0.1
   emb_dropout: 0.1
 
