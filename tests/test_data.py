@@ -124,3 +124,64 @@ def test_seed_controls_shuffle_only():
     assert order(0) == order(0)
     assert order(0) != order(1)
     assert loaders(seed=0)[0].dataset.indices == loaders(seed=1)[0].dataset.indices
+
+
+# ---------------------------------------------------------------- other datasets
+
+def test_cifar100_style_splits_have_50_val_and_45_train_per_class():
+    labels = np.random.default_rng(1).permutation(np.repeat(np.arange(100), 500))
+    splits = make_splits(labels, num_classes=100, val_per_class=50)
+    expected = {"val": 50, "train_10": 45, "train_50": 225, "train_100": 450}
+    for name, per_class in expected.items():
+        assert (np.bincount(labels[splits[name]], minlength=100) == per_class).all(), name
+    assert set(splits["train_10"]) < set(splits["train_50"]) < set(splits["train_100"])
+    assert not set(splits["val"]) & set(splits["train_100"])
+
+
+def test_default_splits_are_unchanged_for_cifar10():
+    labels = fake_labels()
+    assert make_splits(labels) == make_splits(labels, num_classes=10, val_per_class=500)
+
+
+def fake_tiny_imagenet(root, wnids=("n01", "n02"), per_class=3):
+    from PIL import Image
+
+    base = root / "tiny-imagenet-200"
+    (base / "val" / "images").mkdir(parents=True)
+    (base / "wnids.txt").write_text("\n".join(wnids))
+    lines = []
+    for c, wnid in enumerate(wnids):
+        folder = base / "train" / wnid / "images"
+        folder.mkdir(parents=True)
+        for i in range(per_class):
+            Image.new("RGB", (64, 64), (c * 100, i, 0)).save(folder / f"{wnid}_{i}.JPEG")
+            name = f"val_{c}_{i}.JPEG"
+            Image.new("RGB", (64, 64)).save(base / "val" / "images" / name)
+            lines.append(f"{name}\t{wnid}\t0\t0\t63\t63")
+    (base / "val" / "val_annotations.txt").write_text("\n".join(lines))
+
+
+def test_tiny_imagenet_reads_train_and_labelled_val(tmp_path):
+    from src.data import TinyImageNet, build_transform, dataset_info
+
+    fake_tiny_imagenet(tmp_path)
+    info = dataset_info("tiny_imagenet")
+    transform = build_transform("strong", info["mean"], info["std"], info["image_size"])
+    train = TinyImageNet(tmp_path, train=True, transform=transform)
+    test = TinyImageNet(tmp_path, train=False)
+    assert len(train) == 6 and train.targets == [0, 0, 0, 1, 1, 1]
+    assert sorted(test.targets) == [0, 0, 0, 1, 1, 1]
+    image, label = train[4]
+    assert tuple(image.shape) == (3, 64, 64) and label == 1
+
+
+def test_tiny_imagenet_missing_folder_raises(tmp_path):
+    from src.data import TinyImageNet
+
+    with pytest.raises(FileNotFoundError):
+        TinyImageNet(tmp_path, train=True)
+
+
+def test_unknown_dataset_raises():
+    with pytest.raises(ValueError):
+        get_dataloaders(10, 0, "strong", dataset="mnist")
