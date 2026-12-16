@@ -1,31 +1,21 @@
-# =============================================================
-# Vision Transformer configuration for CIFAR-10 (32x32)
-# Inherits shared defaults from base.yaml (if present)
-# Parameter count with this config: 6,350,602 (~6.35M)
-# Matches ResNet-18 (width=48: 6,288,442) within +0.99%
-# =============================================================
+# Vision Transformer configuration
+# Shared training settings are inherited from base.yaml
 
 model:
   name: vit
-  image_size: 32          # CIFAR-10 resolution
-  patch_size: 4           # 32/4 = 8 → 64 patches
+  image_size: 32
+  patch_size: 4
   in_channels: 3
   num_classes: 10
+
   dim: 256
   depth: 8
   heads: 8
-  mlp_dim: 1024           # MLP ratio 4 (256 * 4)
+  mlp_dim: 1024
+
   dropout: 0.1
   emb_dropout: 0.1
 
-train:
-  epochs: 200
-  batch_size: 128
-  lr: 3.0e-4
-  weight_decay: 0.05
-  warmup_epochs: 10
-  min_lr_ratio: 0.05
-  label_smoothing: 0.1
-  mixup_alpha: 0.2
-  cutmix_alpha: 1.0
-  aug: strong
+dataset_overrides:
+  tiny_imagenet:
+    patch_size: 8

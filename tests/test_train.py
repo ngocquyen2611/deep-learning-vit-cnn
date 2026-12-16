@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def args(model="vit", dataset="cifar10", patch_size=None):
     return Namespace(model=model, dataset=dataset, patch_size=patch_size,
-                     epochs=None, batch_size=None, aug=None)
+                     base_width=None, epochs=None, batch_size=None, aug=None,
+                     warmup_epochs=None, num_workers=None, lr=None,
+                     weight_decay=None, early_stopping=None)
 
 
 @pytest.fixture
@@ -59,18 +61,22 @@ def test_classes_and_image_size_follow_the_dataset(in_repo, dataset, classes, si
 
 
 def test_patch_size_option(in_repo):
-    _, vit = train.configure(args("vit", "tiny_imagenet", patch_size=8))
+    _, vit = train.configure(args("vit", "tiny_imagenet"))
+    assert vit["patch_size"] == 8
+    _, vit = train.configure(args("vit", "cifar100", patch_size=8))
     assert vit["patch_size"] == 8
     with pytest.raises(ValueError):
         train.configure(args("vit", "cifar100", patch_size=5))
-    with pytest.raises(ValueError):
-        train.configure(args("resnet", patch_size=8))
 
 
-def test_output_dirs_keep_cifar10_at_the_top():
-    assert train.output_dirs("cifar10") == (Path("results"), Path("checkpoints"))
-    assert train.output_dirs("cifar100") == (Path("results/cifar100"),
-                                             Path("checkpoints/cifar100"))
+def test_run_names_keep_datasets_apart():
+    training = {"epochs": 50}
+    names = {
+        train.make_run_name(Namespace(dataset=d, model="vit", frac=10, seed=0, tag=None),
+                            training)
+        for d in ("cifar10", "cifar100", "tiny_imagenet")
+    }
+    assert names == {f"{d}_vit_f10_s0_e50" for d in ("cifar10", "cifar100", "tiny_imagenet")}
 
 
 # ------------------------------------------------------------- end to end
@@ -121,19 +127,18 @@ def run_main(tmp_path, monkeypatch, *argv):
 
 
 @pytest.mark.parametrize("model", ["vit", "resnet"])
-def test_cifar100_run_writes_results_in_its_own_folder(tmp_path, monkeypatch, model):
+def test_cifar100_run_writes_named_results(tmp_path, monkeypatch, model):
     monkeypatch.setattr(data, "CIFAR100", FakeCIFAR100)
     run_main(tmp_path, monkeypatch, "--model", model, "--frac", "100",
              "--seed", "0", "--dataset", "cifar100")
 
-    assert not list((tmp_path / "results").glob("*.json"))
-    record = json.loads((tmp_path / "results/cifar100" / f"{model}_f100_s0.json").read_text())
+    record = json.loads((tmp_path / "results" / f"cifar100_{model}_f100_s0_e1.json").read_text())
     assert record["config"]["dataset"] == "cifar100"
     assert record["config"]["model"]["num_classes"] == 100
     assert len(record["confusion_matrix"]) == 100
-    assert len(record["per_class_acc"]) == 100
+    assert len(record["per_class_accuracy"]) == 100
     assert sum(map(sum, record["confusion_matrix"])) == 200
-    assert (tmp_path / "checkpoints/cifar100" / f"{model}_f100_s0.pt").exists()
+    assert (tmp_path / "checkpoints" / f"cifar100_{model}_f100_s0_e1.pt").exists()
     assert len(json.loads((tmp_path / "data/splits/cifar100/val.json").read_text())) == 5000
 
 
@@ -143,7 +148,7 @@ def test_tiny_imagenet_vit_run(tmp_path, monkeypatch):
              "--dataset", "tiny_imagenet", "--patch-size", "8", "--tag", "patch8")
 
     record = json.loads(
-        (tmp_path / "results/tiny_imagenet/vit_f100_s0_patch8.json").read_text())
+        (tmp_path / "results/tiny_imagenet_vit_f100_s0_e1_patch8.json").read_text())
     assert record["config"]["model"]["image_size"] == 64
     assert record["config"]["model"]["patch_size"] == 8
     assert len(record["confusion_matrix"]) == 200
